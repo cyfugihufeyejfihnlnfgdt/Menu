@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>دمو چت رستوران — شبیه‌ساز AI</title>
+  <style>
+    /* ساده‌سازی شده ولی زیبا و RTL */
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#06b6d4;
+      --bubble-user:linear-gradient(135deg,#0ea5a4,#06b6d4);
+      --bubble-bot:#111827;
+      --text:#e6eef6;
+      --muted:#a8b3bf;
+    }
+    html,body{height:100%;margin:0;font-family: "Vazirmatn", "Arial", sans-serif;background:linear-gradient(180deg,#071124 0%, #0f1724 100%);color:var(--text);-webkit-font-smoothing:antialiased}
+    .wrap{max-width:920px;margin:28px auto;padding:18px}
+    .card{background:var(--card);border-radius:16px;padding:18px;box-shadow:0 8px 30px rgba(2,6,23,.6);overflow:hidden}
+    header{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.03)}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,#06b6d4,#3b82f6);display:flex;align-items:center;justify-content:center;font-weight:700;color:#022;box-shadow:0 6px 18px rgba(6,182,212,.12)}
+    header h1{font-size:18px;margin:0}
+    header p{margin:0;color:var(--muted);font-size:13px}
+
+    .chat-area{display:flex;gap:20px;padding-top:16px}
+    .left{flex:1;min-height:420px;background:linear-gradient(180deg,rgba(255,255,255,.01),transparent);border-radius:12px;padding:16px;display:flex;flex-direction:column}
+    .messages{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column-reverse;gap:10px}
+    .msg{max-width:78%;padding:12px 14px;border-radius:12px;line-height:1.45;box-shadow:0 4px 12px rgba(2,6,23,.6)}
+    .msg.user{align-self:flex-end;background:var(--bubble-user);color:#012; border-bottom-right-radius:4px}
+    .msg.bot{align-self:flex-start;background:var(--bubble-bot);color:var(--text);border-bottom-left-radius:4px}
+    .meta{font-size:12px;color:var(--muted);margin-top:6px}
+    .input-row{display:flex;gap:8px;margin-top:12px}
+    .input-row input{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.03);background:transparent;color:var(--text);outline:none}
+    .input-row button{padding:10px 14px;border-radius:10px;border:0;background:var(--accent);color:#022;font-weight:600;cursor:pointer}
+    .sidebar{width:320px;flex-shrink:0;padding:14px;border-left:1px dashed rgba(255,255,255,.02)}
+    .card-mini{background:linear-gradient(180deg,#071124,#081827);padding:12px;border-radius:10px;margin-bottom:12px}
+    .menu-list{max-height:260px;overflow:auto;padding:8px;border-radius:8px}
+    .menu-cat{font-weight:700;margin:8px 0 6px}
+    .menu-item{font-size:14px;margin-bottom:6px;color:var(--muted)}
+    .hint{font-size:13px;color:var(--muted);margin-top:8px}
+    .chip{display:inline-block;background:rgba(255,255,255,.03);padding:6px 8px;border-radius:999px;margin:4px;font-size:13px;color:var(--muted);cursor:pointer}
+    /* typing dots */
+    .typing{display:inline-block;vertical-align:middle}
+    .dots span{display:inline-block;width:6px;height:6px;margin:0 2px;background:#9ca3af;border-radius:50%;opacity:0;animation:blink 1s infinite}
+    .dots span:nth-child(1){animation-delay:0s}
+    .dots span:nth-child(2){animation-delay:.15s}
+    .dots span:nth-child(3){animation-delay:.3s}
+    @keyframes blink{0%{opacity:0}50%{opacity:1}100%{opacity:0}}
+    /* responsive */
+    @media (max-width:880px){.chat-area{flex-direction:column}.sidebar{width:100%;border-left:0;border-top:1px dashed rgba(255,255,255,.02);margin-top:12px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="application" aria-label="دمو چت رستوران">
+      <header>
+        <div class="logo">ر</div>
+        <div>
+          <h1>دموی چت رستوران</h1>
+          <p>شبیه‌سازی AI با دادهٔ منوی داخلی — بدون نیاز به سرور</p>
+        </div>
+      </header>
+
+      <div class="chat-area" style="margin-top:12px">
+        <div class="left">
+          <div id="messages" class="messages" aria-live="polite"></div>
+
+          <div style="padding-top:6px">
+            <div class="input-row">
+              <input id="userInput" placeholder="پیام شما... مثال: «قیمت پیتزا مارگاریتا چنده؟»" aria-label="متن پیام" />
+              <button id="sendBtn">ارسال</button>
+            </div>
+            <div class="hint">یا از پیشنهادات سمت راست یکی را کلیک کن</div>
+          </div>
+        </div>
+
+        <aside class="sidebar" aria-label="راهنما و منو">
+          <div class="card-mini">
+            <div style="font-weight:800">چند نمونه سوال سریع</div>
+            <div style="margin-top:8px">
+              <span class="chip" data-sample="سلام">سلام</span>
+              <span class="chip" data-sample="منو دارید؟">منو دارید؟</span>
+              <span class="chip" data-sample="پیتزاها چی دارید؟">پیتزاها چی دارید؟</span>
+              <span class="chip" data-sample="قیمت موهیتو چنده؟">قیمت موهیتو چنده؟</span>
+              <span class="chip" data-sample="یه ساندویچ مرغ می‌خوام">یه ساندویچ مرغ می‌خوام</span>
+            </div>
+          </div>
+
+          <div class="card-mini">
+            <div style="font-weight:800">منوی سریع</div>
+            <div class="menu-list" id="menuPreview" aria-hidden="false"></div>
+          </div>
+
+          <div class="card-mini">
+            <div style="font-weight:700">راهنما</div>
+            <div class="hint" style="margin-top:8px">
+              می‌تونی از جملات طبیعی فارسی استفاده کنی. این ربات نام غذاها، قیمت‌ها، پیشنهاد و سفارش رو پردازش می‌کنه.
+            </div>
+          </div>
+        </aside>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    /**************************************************************************
+     * منوی داده‌شده (JSON)
+     **************************************************************************/
+    const MENU = {
+      "پیش غذا": [
+        {
+          "name_fa": "ناگت مرغ با سس ترش و شیرین",
+          "name_en": "Chicken Nuggets with Sweet and Sour Sauce",
+          "description_fa": "ناگت مرغ ترد و خوشمزه همراه با سس ترش و شیرین مخصوص",
+          "description_en": "Crispy chicken nuggets served with special sweet and sour sauce",
+          "ingredients": ["مرغ", "آرد سوخاری", "سس ترش و شیرین", "ادویه‌جات"],
+          "price": 120000
+        },
+        {
+          "name_fa": "بال کبابی تند",
+          "name_en": "Spicy Grilled Wings",
+          "description_fa": "بال مرغ کبابی با ادویه تند و سس مخصوص",
+          "description_en": "Grilled chicken wings with spicy seasoning and special sauce",
+          "ingredients": ["بال مرغ", "ادویه تند", "سس باربیکیو"],
+          "price": 130000
+        }
+      ],
+      "ساندویچ‌ها": [
+        {
+          "name_fa": "برگر گوسفندی دوبل با پنیر چدار",
+          "name_en": "Double Lamb Burger with Cheddar Cheese",
+          "description_fa": "برگر لاکچری گوسفندی با پنیر چدار و سبزیجات تازه",
+          "description_en": "Luxury lamb burger with cheddar cheese and fresh vegetables",
+          "ingredients": ["گوشت گوسفند", "پنیر چدار", "نان برگر", "کاهو", "گوجه فرنگی"],
+          "price": 250000
+        },
+        {
+          "name_fa": "ساندویچ مرغ گریل شده با آووکادو",
+          "name_en": "Grilled Chicken Sandwich with Avocado",
+          "description_fa": "ساندویچ مرغ گریل شده با اسلایس آووکادو و سس مخصوص",
+          "description_en": "Grilled chicken sandwich with sliced avocado and special sauce",
+          "ingredients": ["مرغ", "آووکادو", "نان ساندویچ", "سس مخصوص"],
+          "price": 200000
+        }
+      ],
+      "پیتزاها": [
+        {
+          "name_fa": "پیتزا چهار فصل با پنیر موتزارلا",
+          "name_en": "Four Seasons Pizza with Mozzarella Cheese",
+          "description_fa": "پیتزایی با ترکیبی از سبزیجات تازه و پنیر موتزارلا",
+          "description_en": "Pizza topped with a combination of fresh vegetables and mozzarella cheese",
+          "ingredients": ["خمیر پیتزا", "پنیر موتزارلا", "فلفل دلمه‌ای", "زیتون", "قارچ"],
+          "price": 280000
+        },
+        {
+          "name_fa": "پیتزا مارگاریتا با ریحان تازه",
+          "name_en": "Margherita Pizza with Fresh Basil",
+          "description_fa": "پیتزای کلاسیک با سس گوجه فرنگی، پنیر موتزارلا و ریحان تازه",
+          "description_en": "Classic pizza with tomato sauce, mozzarella cheese, and fresh basil",
+          "ingredients": ["خمیر پیتزا", "سس گوجه فرنگی", "پنیر موتزارلا", "ریحان تازه"],
+          "price": 250000
+        }
+      ],
+      "نوشیدنی‌ها": [
+        {
+          "name_fa": "نوشیدنی مخلوط میوه توت فرنگی و موز",
+          "name_en": "Strawberry Banana Smoothie",
+          "description_fa": "اسموتی تازه با توت فرنگی و موز طبیعی",
+          "description_en": "Fresh smoothie made with natural strawberries and bananas",
+          "ingredients": ["توت فرنگی", "موز", "شیر", "عسل"],
+          "price": 90000
+        },
+        {
+          "name_fa": "موهیتو بدون الکل",
+          "name_en": "Virgin Mojito",
+          "description_fa": "نوشیدنی خنک موهیتو بدون الکل با نعناع و لیمو",
+          "description_en": "Refreshing non-alcoholic mojito with mint and lime",
+          "ingredients": ["نعناع", "لیمو", "شکر", "آب گازدار"],
+          "price": 80000
+        }
+      ]
+    };
+
+    /**************************************************************************
+     * نرمال‌سازی و ابزارهای NLP سبک
+     **************************************************************************/
+    function normalizePersian(s){
+      if(!s) return "";
+      return s.toString()
+              .trim()
+              .replace(/ي/g,'ی')
+              .replace(/ك/g,'ک')
+              .replace(/‏/g,'') // نویسه‌های نامرئی
+              .replace(/\u200c/g,' ') // نیم‌فاصله -> فاصله برای پردازش
+              .replace(/،/g,',')
+              .replace(/ـ/g,'')
+              .replace(/[^\u0600-\u06FF\u0750-\u077F0-9a-zA-Z\s\.\?\,\-\_]/g,'') // مجازسازی
+              .toLowerCase();
+    }
+
+    // تبدیل اعداد هجایی (یک، دو، سه ...) به رقم
+    const PERSIAN_NUMBER_WORDS = {
+      "صفر":0,"یک":1,"اول":1,"دو":2,"دوم":2,"سه":3,"چهار":4,"پنج":5,"شش":6,"شش‌":6,"هفت":7,"هشت":8,"نه":9,"ده":10,
+      "یازده":11,"دوازده":12,"سه‌تا":3,"دو تا":2,"دو تا":2,"سه تا":3
+    };
+    function extractNumber(text){
+      if(!text) return null;
+      // اعداد عربی/فارسی/لاتین
+      const digitMatch = text.match(/(\d{1,3}(?:[,\.\d]*)?)/);
+      if(digitMatch) return parseInt(digitMatch[1].replace(/,/g,''),10);
+      // کلمات
+      for(const w in PERSIAN_NUMBER_WORDS){
+        if(text.indexOf(w) !== -1) return PERSIAN_NUMBER_WORDS[w];
+      }
+      return null;
+    }
+
+    // Levenshtein برای فازی‌فای
+    function levenshtein(a, b) {
+      a = a || ""; b = b || "";
+      const al = a.length, bl = b.length;
+      if (al === 0) return bl;
+      if (bl === 0) return al;
+      const matrix = Array.from({length: al + 1}, (_, i) => Array(bl + 1).fill(0));
+      for (let i = 0; i <= al; i++) matrix[i][0] = i;
+      for (let j = 0; j <= bl; j++) matrix[0][j] = j;
+      for (let i = 1; i <= al; i++) {
+        for (let j = 1; j <= bl; j++) {
+          const cost = a[i-1] === b[j-1] ? 0 : 1;
+          matrix[i][j] = Math.min(
+            matrix[i-1][j] + 1,
+            matrix[i][j-1] + 1,
+            matrix[i-1][j-1] + cost
+          );
+        }
+      }
+      return matrix[al][bl];
+    }
+
+    // امتیاز فازی: ترکیب تطبیق substring و levenshtein (نرمال‌شده)
+    function fuzzyScore(query, target){
+      query = normalizePersian(query);
+      target = normalizePersian(target);
+      if(!query || !target) return 0;
+      if(target.indexOf(query) !== -1) return 1.0 + (query.length / target.length) * 0.2; // دقیقاً داخلش هست
+      // levenshtein نرمال‌شده
+      const dist = levenshtein(query, target);
+      const maxLen = Math.max(query.length, target.length);
+      const score = 1 - (dist / (maxLen || 1)); // در بازهٔ -inf..1
+      return Math.max(0, score);
+    }
+
+    // پیدا کردن آیتم با نمرهٔ فازی بالا (برمی‌گرداند نمره و مسیر دسته)
+    function findBestMatch(query){
+      const q = normalizePersian(query);
+      let best = null;
+      for(const cat of Object.keys(MENU)){
+        for(const item of MENU[cat]){
+          const nameCombo = normalizePersian(item.name_fa + " " + item.name_en + " " + (item.description_fa||""));
+          const sc = fuzzyScore(q, nameCombo);
+          // امتیاز پایه برای اجزای حامل کلیدواژه‌ها (مثلاً «پیتزا»)
+          const categoryScore = fuzzyScore(q, cat);
+          const finalScore = Math.max(sc, categoryScore * 0.9);
+          if(!best || finalScore > best.score){
+            best = {score: finalScore, category: cat, item};
+          }
+        }
+      }
+      return best;
+    }
+
+    // گرفتن آیتم‌ها بر اساس دسته (با تطبیق فازی)
+    function listCategory(catQuery){
+      const q = normalizePersian(catQuery);
+      for(const cat of Object.keys(MENU)){
+        if(normalizePersian(cat).indexOf(q) !== -1 || fuzzyScore(q, cat) > 0.6) return {category:cat, items: MENU[cat]};
+      }
+      return null;
+    }
+
+    // قیمت به فرمت خوانا
+    function formatPrice(n){
+      if(typeof n !== "number") return "-";
+      return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") + " تومان";
+    }
+
+    /**************************************************************************
+     * هستهٔ شبیه‌ساز AI ارتقا یافته
+     **************************************************************************/
+    // context ساده برای مکالمهٔ پیوسته
+    const CONTEXT = { lastIntent: null, lastItem: null, cart: [] };
+
+    function detectIntent(text){
+      const t = normalizePersian(text);
+      const greetings = ["سلام","درود","خوش اومدی","سلام!","سلام عزیزم","سلام وقت"];
+      const askMenu = ["منو","چی دارید","چی هست","غذاهات","آیتم‌ها","لیست"];
+      const priceWords = ["قیمت","چنده","چقدر","هزینه","قیمتش","قیمت آن"];
+      const orderWords = ["میخوام","می‌خوام","میخواهم","سفارش","بدم","بده","سفارش می‌دم","سفارش میدم","دلم می‌خواد"];
+      const suggestWords = ["پیشنهاد","چی خوبه","چی پیشنهاد","چی پیشنهاد میدی","به نظر"];
+      const thanks = ["مرسی","ممنون","سپاس"];
+      const bye = ["خدا حافظ","خداحافظ","خدانگهدار"];
+
+      if(includesAny(t, greetings) && t.length < 30) return "greeting";
+      if(includesAny(t, askMenu) && !includesAny(t, priceWords) && !includesAny(t, orderWords)) return "menu";
+      if(includesAny(t, suggestWords)) return "suggest";
+      if(includesAny(t, thanks)) return "thanks";
+      if(includesAny(t, bye)) return "bye";
+      if(includesAny(t, priceWords)) return "price_query";
+      if(includesAny(t, orderWords)) return "order";
+      // fallback
+      return "unknown";
+    }
+
+    // بررسی وجود هر یک از کلمات در متن (کمک)
+    function includesAny(text, list){
+      return list.some(w => text.indexOf(normalizePersian(w)) !== -1);
+    }
+
+    // استخراج نام آیتم از متن با بهترین مطابقت فازی
+    function extractItem(text){
+      const best = findBestMatch(text);
+      if(best && best.score > 0.5) return best; // آستانهٔ معقول
+      // چک واژه‌ای ساده
+      for(const cat of Object.keys(MENU)){
+        for(const it of MENU[cat]){
+          const name = normalizePersian(it.name_fa);
+          const tokens = normalizePersian(text).split(/\s+/).filter(Boolean);
+          if(tokens.some(tok => name.indexOf(tok) !== -1)) return {score:0.6, category:cat, item:it};
+        }
+      }
+      return null;
+    }
+
+    function simulateAIResponse(rawText){
+      const text = normalizePersian(rawText);
+      const intent = detectIntent(text);
+      const num = extractNumber(text);
+      const found = extractItem(text);
+
+      // intents handling
+      if(intent === "greeting"){
+        CONTEXT.lastIntent = "greeting";
+        return "سلام! خوش اومدی 😊 من می‌تونم منو رو نشون بدم، قیمت‌ها رو بگم یا کمک کنم سفارش بدی. چی دوست داری؟";
+      }
+
+      if(intent === "menu"){
+        CONTEXT.lastIntent = "menu";
+        const cats = Object.keys(MENU).join("، ");
+        return `ما این دسته‌ها رو داریم: ${cats}.\nمی‌خوای لیست یک دسته رو ببینی یا دربارهٔ یک غذا سؤال داری؟`;
+      }
+
+      if(intent === "price_query"){
+        // اگر آیتم مشخص باشه
+        if(found){
+          CONTEXT.lastIntent = "price_query";
+          CONTEXT.lastItem = found.item;
+          return `${found.item.name_fa} — قیمت: ${formatPrice(found.item.price)}.\n${found.item.description_fa}`;
+        }
+        // اگر دسته پرسیده شده
+        for(const cat of Object.keys(MENU)){
+          if(text.indexOf(normalizePersian(cat)) !== -1 || fuzzyScore(text, cat) > 0.6){
+            const rows = MENU[cat].map(it => `${it.name_fa} — ${formatPrice(it.price)}`).join("\n");
+            return `در دستهٔ «${cat}» قیمت‌ها به‌صورت زیر هست:\n${rows}`;
+          }
+        }
+        // تلاش برای حدس
+        return "کدوم آیتم رو می‌خوای قیمتش رو بدونی؟ مثلا: «قیمت پیتزا مارگاریتا چنده؟»";
+      }
+
+      if(intent === "order"){
+        // اگر آیتم مشخص باشه
+        if(found){
+          const qty = num || 1;
+          CONTEXT.cart.push({item: found.item, qty});
+          CONTEXT.lastIntent = "order";
+          CONTEXT.lastItem = found.item;
+          return `ثبت اولیه انجام شد: ${qty} × ${found.item.name_fa} (${formatPrice(found.item.price)} هر کدام).\nاگر می‌خوای نهایی کنم بگو آدرس یا «نهایی کن».`;
+        }
+        // اگر دسته گفته شده «یه پیتزا می‌خوام» بدون ذکر نوع
+        for(const cat of Object.keys(MENU)){
+          if(text.indexOf(normalizePersian(cat.replace(/ها$/,''))) !== -1 || fuzzyScore(text, cat) > 0.6){
+            const sample = MENU[cat][0];
+            return `متوجه شدم که از دستهٔ «${cat}» می‌خوای. پیشنهاد من: ${sample.name_fa} — ${formatPrice(sample.price)}. می‌خوای یکی سفارش بدم؟`;
+          }
+        }
+        // fallback: از کاربر بپرس
+        return "میشه بگی دقیقاً چه چیزی می‌خوای سفارش بدی؟ نام غذا یا دسته رو بگو (مثلاً: «پیتزا مارگاریتا» یا «یه ساندویچ مرغ»).";
+      }
+
+      if(intent === "suggest"){
+        // پیشنهاد هوشمند: انتخاب از دسته‌ها (یک پیش‌غذا، یک اصلی، یک نوشیدنی)
+        const cats = Object.keys(MENU);
+        function pickRandom(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+        const pred = pickRandom(MENU[cats[0]]);
+        const mainCat = pickRandom(MENU[cats[Math.floor(Math.random()*cats.length)]]);
+        const drink = pickRandom(MENU["نوشیدنی‌ها"] || [pred]);
+        CONTEXT.lastIntent = "suggest";
+        return `پیشنهاد من:\n• پیش‌غذا: ${pred.name_fa} — ${formatPrice(pred.price)}\n• اصلی: ${mainCat.name_fa} — ${formatPrice(mainCat.price)}\n• نوشیدنی: ${drink.name_fa} — ${formatPrice(drink.price)}\nکدوم‌رو می‌خوای سفارش بدم؟`;
+      }
+
+      if(intent === "thanks"){
+        return "خواهش می‌کنم 😄 هر وقت خواستی من هستم!";
+      }
+
+      if(intent === "bye"){
+        return "خداحافظ! روزت خوش 😊";
+      }
+
+      // اگر آیتم در متن پیداشد اما نیت مشخص نبود، ارائهٔ info یا پیشنهاد سفارش
+      if(found){
+        CONTEXT.lastItem = found.item;
+        // اگر کاربر پرسیده «آیا موجوده؟» یا خواسته توضیح
+        if(text.indexOf("موجود") !== -1 || text.indexOf("موجوده") !== -1){
+          return `${found.item.name_fa} هم‌اکنون موجود است — قیمت: ${formatPrice(found.item.price)}.\nمواد اصلی: ${found.item.ingredients.join("، ")}.`;
+        }
+        // اگر کاربر سؤالی راجع به مواد یا توضیحات داشت
+        if(text.indexOf("مواد") !== -1 || text.indexOf("مواد اولیه") !== -1 || text.indexOf("مواد تشکیل") !== -1){
+          return `${found.item.name_fa} شامل: ${found.item.ingredients.join("، ")}.`;
+        }
+        // اگر خواسته قیمت بپرسیم یا سفارش پیشنهاد بدیم
+        if(text.indexOf("قیمت") !== -1){
+          return `${found.item.name_fa} — قیمت: ${formatPrice(found.item.price)}.\n${found.item.description_fa}`;
+        }
+        // پیشنهاد و توضیح
+        return `${found.item.name_fa}:\n${found.item.description_fa}\nمواد اصلی: ${found.item.ingredients.join("، ")}\nقیمت: ${formatPrice(found.item.price)}\nمی‌خوای سفارش بدم؟ (مثلاً: «یک عدد بدم» یا «دو تا»)`;
+      }
+
+      // اگر متن خیلی کوتاه یا نامفهوم
+      if(text.length < 3) return "میشه واضح‌تر بگی؟ مثال: «قیمت موهیتو چنده؟» یا «پیتزاها رو نشون بده».";
+      // تلاش برای حدس دسته از متن
+      for(const cat of Object.keys(MENU)){
+        const simple = normalizePersian(cat).replace(/ها$/,'');
+        if(text.indexOf(simple) !== -1 || fuzzyScore(text, cat) > 0.6){
+          return `می‌خوای دربارهٔ «${cat}» بدونی؟ می‌تونم لیست آیتم‌ها، قیمت‌ها یا توضیحات رو بدم.`;
+        }
+      }
+
+      // حالت پیش‌فرض: سوال باز برای شفاف‌سازی
+      return "متأسفم، متوجه‌نشدم — می‌تونی دقیق‌تر بگی دنبال چه چیزی هستی یا یک نمونه بفرستی؟ (مثلاً: «قیمت پیتزا مارگاریتا چنده؟»)";
+    }
+
+    /**************************************************************************
+     * UI: اضافه/نمایش پیام‌ها، افکت تایپ و زمان‌بندی پاسخ (بدون تغییر در طراحی)
+     **************************************************************************/
+    const messagesEl = document.getElementById("messages");
+    const userInput = document.getElementById("userInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    function pushMessage(text, type="bot", opts={}){
+      const el = document.createElement("div");
+      el.className = "msg " + (type==="user" ? "user" : "bot");
+      el.setAttribute("role","article");
+      el.innerHTML = `<div>${escapeHtml(text).replace(/\n/g,'<br>')}</div>`;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const d = new Date();
+      meta.textContent = d.toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});
+      el.appendChild(meta);
+      messagesEl.prepend(el);
+    }
+
+    function escapeHtml(unsafe) {
+      return (unsafe||"")
+         .replace(/&/g, "&amp;")
+         .replace(/</g, "&lt;")
+         .replace(/>/g, "&gt;")
+         .replace(/"/g, "&quot;")
+         .replace(/'/g, "&#039;");
+    }
+
+    function botReplySim(text){
+      const el = document.createElement("div");
+      el.className = "msg bot";
+      const dots = document.createElement("div");
+      dots.className = "typing";
+      dots.innerHTML = `<span class="dots"><span></span><span></span><span></span></span> در حال نوشتن...`;
+      el.appendChild(dots);
+      messagesEl.prepend(el);
+
+      const baseDelay = 420;
+      const perChar = 18;
+      let delay = baseDelay + Math.min(3000, (text||"").length * perChar);
+      delay += Math.floor(Math.random()*300);
+
+      return new Promise(resolve => {
+        setTimeout(()=> {
+          el.remove();
+          pushMessage(text, "bot");
+          resolve();
+        }, delay);
+      });
+    }
+
+    async function handleSend(){
+      const text = userInput.value.trim();
+      if(!text) return;
+      pushMessage(text, "user");
+      userInput.value = "";
+      userInput.focus();
+
+      // پاسخ شبیه‌سازی‌شده
+      try{
+        const answer = simulateAIResponse(text);
+        await botReplySim(answer);
+      }catch(e){
+        await botReplySim("متأسفم، خطایی رخ داد. لطفاً دوباره تلاش کنید.");
+        console.error(e);
+      }
+    }
+
+    sendBtn.addEventListener("click", handleSend);
+    userInput.addEventListener("keydown", (e) => {
+      if(e.key === "Enter" && !e.shiftKey){
+        e.preventDefault();
+        handleSend();
+      }
+    });
+
+    document.querySelectorAll(".chip").forEach(ch => {
+      ch.addEventListener("click", ()=> {
+        userInput.value = ch.dataset.sample;
+        userInput.focus();
+      });
+    });
+
+    /**************************************************************************
+     * نمایش خلاصهٔ منو در سایدبار (بدون تغییر)
+     **************************************************************************/
+    function renderMenuPreview(){
+      const el = document.getElementById("menuPreview");
+      el.innerHTML = "";
+      for(const cat of Object.keys(MENU)){
+        const title = document.createElement("div");
+        title.className = "menu-cat";
+        title.textContent = cat;
+        el.appendChild(title);
+        for(const it of MENU[cat]){
+          const line = document.createElement("div");
+          line.className = "menu-item";
+          line.textContent = `${it.name_fa} — ${formatPrice(it.price)}`;
+          el.appendChild(line);
+        }
+      }
+    }
+    renderMenuPreview();
+
+    /**************************************************************************
+     * پیام خوش‌آمدگویی اولیه
+     **************************************************************************/
+    (async function init(){
+      pushMessage("خوش آمدید! من ربات دموی منو هستم. از من بپرسید: «پیتزاها چی دارید؟»، «قیمت موهیتو چنده؟» یا «یه ساندویچ مرغ می‌خوام».", "bot");
+    })();
+
+    /**************************************************************************
+     * پایان
+     **************************************************************************/
+  </script>
+</body>
+</html>
